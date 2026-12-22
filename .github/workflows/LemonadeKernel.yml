@@ -16,44 +16,39 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Set Current Date
-        uses: szenius/set-timezone@v1.2
-        with:
-          timezoneLinux: "America/Sao_Paulo"
-
       - name: Install Build Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc binutils bison build-essential ccache curl flex git \
-            gcc-aarch64-linux-gnu libssl-dev libelf-dev python3 python-is-python3 zip wget
+          sudo apt-get install -y bc bison build-essential curl flex git zip \
+            libssl-dev libelf-dev python3 python-is-python3 lld \
+            binutils-aarch64-linux-gnu gcc-aarch64-linux-gnu \
+            binutils-arm-linux-gnueabi gcc-arm-linux-gnueabi
 
-      - name: Integrate KernelSU-Next (Legacy 4.14)
+      - name: Get Clang (same one the creator's build.sh uses)
         run: |
-          curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s legacy
-          echo "CONFIG_KSU=y" >> arch/arm64/configs/a50-lemonade_defconfig
+          git clone --depth=1 -b 11 https://gitlab.com/ThankYouMario/android_prebuilts_clang-standalone "$HOME/clang"
+          echo "$HOME/clang/bin" >> "$GITHUB_PATH"
+
+      - name: Replace old KernelSU with KernelSU-Next
+        run: |
+          rm -rf drivers/kernelsu KernelSU
+          curl -LSs https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh | bash -s legacy
+          python3 hooks.py
 
       - name: Compile Kernel
-        env:
-          ARCH: arm64
-          SUBARCH: arm64
-          CROSS_COMPILE: aarch64-linux-gnu-
-          KBUILD_BUILD_USER: builder
-          KBUILD_BUILD_HOST: github-actions
         run: |
-          make -j$(nproc --all) O=out a50-lemonade_defconfig
-          make -j$(nproc --all) O=out
+          FLAGS="O=out ARCH=arm64 CC=clang CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- GCC_TOOLCHAIN_DIR=/usr/aarch64-linux-gnu/bin/"
+          make $FLAGS a50-lemonade_defconfig
+          make -j$(nproc) $FLAGS
 
-      - name: Package Flashable AnyKernel3 ZIP
+      - name: Package Flashable ZIP
         run: |
-          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
-          cp out/arch/arm64/boot/Image AnyKernel3/
-          find out/arch/arm64/boot/dts -name "*.dtb" -exec cat {} + > AnyKernel3/dtb || true
-          cd AnyKernel3
-          sed -i 's/do.devicecheck=1/do.devicecheck=0/g' anykernel.sh
-          sed -i 's|/dev/block/platform/omap/omap_hsmmc.0/by-name/boot|/dev/block/by-name/boot|g' anykernel.sh
-          zip -r9 ../Lemonade-A505F-KSUNext.zip * -x .git README.md *placeholder
+          git clone --depth=1 -b master https://github.com/GiovanYCringe/AnyKernel3 ak3
+          cp out/arch/arm64/boot/Image ak3/
+          cd ak3
+          zip -r9 ../Lemonade-A505F-KSUNext.zip * -x .git README.md '*placeholder'
 
-      - name: Upload Flashable Kernel Artifact
+      - name: Upload Kernel
         uses: actions/upload-artifact@v4
         with:
           name: Lemonade-A505F-KSUNext
