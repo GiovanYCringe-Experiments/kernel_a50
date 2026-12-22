@@ -1,0 +1,64 @@
+name: Build A50 Lemonade Kernel (KernelSU-Next)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "*" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout Kernel Source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install Build Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential ccache curl flex git \
+            libssl-dev libelf-dev python3 python-is-python3 zip wget zstd
+
+      - name: Setup Neutron Clang Toolchain
+        run: |
+          mkdir -p "$HOME/clang"
+          curl -LSs "https://github.com/Neutron-Toolchains/clang-build-catalogue/releases/download/06092026/neutron-clang-06092026.tar.zst" -o clang.tar.zst
+          tar --use-compress-program=unzstd -xf clang.tar.zst -C "$HOME/clang"
+          rm clang.tar.zst
+
+      - name: Integrate KernelSU-Next (Legacy 4.14)
+        run: |
+          curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s legacy
+          echo "CONFIG_KSU=y" >> arch/arm64/configs/a50-lemonade_defconfig
+
+      - name: Compile Kernel
+        env:
+          KBUILD_BUILD_USER: builder
+          KBUILD_BUILD_HOST: github-actions
+        run: |
+          export PATH="$HOME/clang/bin:$PATH"
+          make -j$(nproc --all) O=out ARCH=arm64 a50-lemonade_defconfig
+          make -j$(nproc --all) O=out \
+            ARCH=arm64 \
+            CC=clang \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+
+      - name: Package Flashable AnyKernel3 ZIP
+        run: |
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
+          cp out/arch/arm64/boot/Image AnyKernel3/
+          find out/arch/arm64/boot/dts -name "*.dtb" -exec cat {} + > AnyKernel3/dtb || true
+          cd AnyKernel3
+          sed -i 's/do.devicecheck=1/do.devicecheck=0/g' anykernel.sh
+          sed -i 's|/dev/block/platform/omap/omap_hsmmc.0/by-name/boot|/dev/block/by-name/boot|g' anykernel.sh
+          zip -r9 ../Lemonade-A50-KSUNext.zip * -x .git README.md *placeholder
+
+      - name: Upload Flashable Kernel Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lemonade-A50-KSUNext
+          path: Lemonade-A50-KSUNext.zip
