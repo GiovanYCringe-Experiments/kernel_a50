@@ -24,8 +24,8 @@ jobs:
       - name: Install Build Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex git \
-            libssl-dev libelf-dev python3 python-is-python3 zip wget
+          sudo apt-get install -y bc binutils bison build-essential ccache curl flex git \
+            gcc-aarch64-linux-gnu libssl-dev libelf-dev python3 python-is-python3 zip wget
 
       - name: Integrate KernelSU-Next (Legacy 4.14)
         run: |
