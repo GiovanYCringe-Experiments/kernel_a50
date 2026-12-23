@@ -40,7 +40,7 @@ jobs:
         run: |
           FLAGS="O=out ARCH=arm64 CC=clang CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- GCC_TOOLCHAIN_DIR=/usr/aarch64-linux-gnu/bin/"
           make $FLAGS a50-lemonade_defconfig
-          make -j$(nproc) $FLAGS
+          make -j$(nproc) $FLAGS KSU_VERSION_OVERRIDE=33333
 
       - name: Package Flashable ZIP
         run: |
