@@ -33,6 +33,7 @@ jobs:
         run: |
           rm -rf drivers/kernelsu KernelSU
           curl -LSs https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh | bash -s 465490a26667ba4cf00b3be975a7e28e53978829
+          sed -i 's/u32 seqno = selinux_state\.ss .*;$/static u32 ksu_seq = 1; u32 seqno = ++ksu_seq;/' KernelSU-Next/kernel/selinux/rules.c
           python3 hooks.py
 
       - name: Compile Kernel
