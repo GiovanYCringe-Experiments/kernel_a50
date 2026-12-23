@@ -32,7 +32,7 @@ jobs:
       - name: Replace old KernelSU with KernelSU-Next
         run: |
           rm -rf drivers/kernelsu KernelSU
-          curl -LSs https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh | bash -s legacy
+          curl -LSs https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh | bash -s 465490a26667ba4cf00b3be975a7e28e53978829
           python3 hooks.py
 
       - name: Compile Kernel
