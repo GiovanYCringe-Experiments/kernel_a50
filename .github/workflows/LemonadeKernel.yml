@@ -1,4 +1,4 @@
-name: LemonKernel (KernelSU-Next)
+name: ArgonKernel (KernelSU-V0.9.5)
 
 on:
   workflow_dispatch:
@@ -29,28 +29,26 @@ jobs:
           git clone --depth=1 -b 11 https://gitlab.com/ThankYouMario/android_prebuilts_clang-standalone "$HOME/clang"
           echo "$HOME/clang/bin" >> "$GITHUB_PATH"
 
-      - name: Replace old KernelSU with KernelSU-Next
+      - name: Replace old KernelSU with KernelSU v0.9.5
         run: |
           rm -rf drivers/kernelsu KernelSU
-          curl -LSs https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh | bash -s 465490a26667ba4cf00b3be975a7e28e53978829
-          sed -i 's/u32 seqno = selinux_state\.ss .*;$/static u32 ksu_seq = 1; u32 seqno = ++ksu_seq;/' KernelSU-Next/kernel/selinux/rules.c
-          python3 hooks.py
+          curl -LSs https://raw.githubusercontent.com/tiann/KernelSU/main/kernel/setup.sh | bash -s v0.9.5
 
       - name: Compile Kernel
         run: |
           FLAGS="O=out ARCH=arm64 CC=clang CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- GCC_TOOLCHAIN_DIR=/usr/aarch64-linux-gnu/bin/"
           make $FLAGS a50-lemonade_defconfig
-          make -j$(nproc) $FLAGS KSU_VERSION_OVERRIDE=33333
+          make -j$(nproc) $FLAGS
 
       - name: Package Flashable ZIP
         run: |
           git clone --depth=1 -b master https://github.com/GiovanYCringe/AnyKernel3 ak3
           cp out/arch/arm64/boot/Image ak3/
           cd ak3
-          zip -r9 ../Lemonade-A505F-KSUNext.zip * -x .git README.md '*placeholder'
+          zip -r9 ../Argon-A505F-KSU095.zip * -x .git README.md '*placeholder'
 
       - name: Upload Kernel
         uses: actions/upload-artifact@v4
         with:
-          name: Lemonade-A505F-KSUNext
-          path: Lemonade-A505F-KSUNext.zip
+          name: Argon-A505F-KSU095
+          path: Argon-A505F-KSU095.zip
