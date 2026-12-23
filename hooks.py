@@ -17,7 +17,7 @@ edit("fs/read_write.c", r"(#ifdef CONFIG_KSU\n)?[ \t]*ksu_handle_vfs_read\(.*?;\
 # 2. read() hook
 edit("fs/read_write.c", r"(SYSCALL_DEFINE3\(read, unsigned int, fd,)",
      "#ifdef CONFIG_KSU\nextern void ksu_handle_sys_read(unsigned int fd);\n#endif\n\n\\1")
-edit("fs/read_write.c", r"(SYSCALL_DEFINE3\(read, unsigned int, fd,[^{]*\{\n)",
+edit("fs/read_write.c", r"(SYSCALL_DEFINE3\(read, unsigned int, fd,[^{]*\{.*?ssize_t ret = -EBADF;\n)",
      "\\1#ifdef CONFIG_KSU\n\tksu_handle_sys_read(fd);\n#endif\n")
 
 # 3. reboot() hook
