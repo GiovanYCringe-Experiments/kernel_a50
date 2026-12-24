@@ -34,6 +34,15 @@ jobs:
           rm -rf drivers/kernelsu KernelSU
           curl -LSs https://raw.githubusercontent.com/tiann/KernelSU/main/kernel/setup.sh | bash -s v0.9.5
 
+      - name: Patch battery wakeups
+        run: |
+          F=drivers/battery_v2/sec_battery.c
+          sed -i '/^static void sec_bat_monitor_work(/,/goto skip_monitor;/{
+          s/battery->capacity = value\.intval;/{ bool changed = battery->capacity != value.intval; battery->capacity = value.intval; if (changed) power_supply_changed(battery->psy_bat); }/
+          /^[[:space:]]*power_supply_changed(battery->psy_bat);$/d
+          }' "$F"
+          grep -q 'bool changed = battery->capacity' "$F"
+          
       - name: Compile Kernel
         run: |
           FLAGS="O=out ARCH=arm64 CC=clang CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- GCC_TOOLCHAIN_DIR=/usr/aarch64-linux-gnu/bin/"
