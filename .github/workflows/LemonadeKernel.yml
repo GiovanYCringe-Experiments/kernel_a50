@@ -43,6 +43,11 @@ jobs:
         run: |
           sed -i '/^int kobject_uevent_env/,+40s/pr_debug("kobject: /pr_info("uevent: /' lib/kobject_uevent.c
           grep -q 'pr_info("uevent: ' lib/kobject_uevent.c
+
+      - name: Fix KAIR suspend uevents
+        run: |
+          sed -i '/kobject_uevent(&node->obj, KOBJ_ADD);/d' lib/kair.c
+          ! grep -q 'kobject_uevent(&node->obj' lib/kair.c
           
       - name: Compile Kernel
         run: |
