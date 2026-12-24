@@ -38,6 +38,11 @@ jobs:
           F=drivers/battery_v2/sec_battery.c
           sed -i '/goto skip_monitor;/,/^skip_monitor:/s/^\tpower_supply_changed(battery->psy_bat);$/\t{ static int c = -1, s = -1, h = -1; if (c != battery->capacity || s != battery->status || h != battery->health) { c = battery->capacity; s = battery->status; h = battery->health; power_supply_changed(battery->psy_bat); } }/' "$F"
           grep -q 'static int c = -1' "$F"
+
+      - name: Log uevents
+        run: |
+          sed -i '/^int kobject_uevent_env/,+40s/pr_debug("kobject: /pr_info("uevent: /' lib/kobject_uevent.c
+          grep -q 'pr_info("uevent: ' lib/kobject_uevent.c
           
       - name: Compile Kernel
         run: |
