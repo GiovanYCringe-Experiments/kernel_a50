@@ -33,15 +33,11 @@ jobs:
         run: |
           rm -rf drivers/kernelsu KernelSU
           curl -LSs https://raw.githubusercontent.com/tiann/KernelSU/main/kernel/setup.sh | bash -s v0.9.5
-
       - name: Patch battery wakeups
         run: |
           F=drivers/battery_v2/sec_battery.c
-          sed -i '/^static void sec_bat_monitor_work(/,/goto skip_monitor;/{
-          s/battery->capacity = value\.intval;/{ bool changed = battery->capacity != value.intval; battery->capacity = value.intval; if (changed) power_supply_changed(battery->psy_bat); }/
-          /^[[:space:]]*power_supply_changed(battery->psy_bat);$/d
-          }' "$F"
-          grep -q 'bool changed = battery->capacity' "$F"
+          sed -i '/goto skip_monitor;/,/^skip_monitor:/s/^\tpower_supply_changed(battery->psy_bat);$/\t{ static int c = -1, s = -1, h = -1; if (c != battery->capacity || s != battery->status || h != battery->health) { c = battery->capacity; s = battery->status; h = battery->health; power_supply_changed(battery->psy_bat); } }/' "$F"
+          grep -q 'static int c = -1' "$F"
           
       - name: Compile Kernel
         run: |
