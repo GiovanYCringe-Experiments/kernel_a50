@@ -1,39 +1,69 @@
-name: LemonKernel
+name: ArgonKernel (KernelSU-V0.9.5)
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - Lineage-20
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Check Out
-        uses: actions/checkout@v3
-
-      - name: Set Current Date
-        uses: szenius/set-timezone@v1.2
+        uses: actions/checkout@v4
         with:
-          timezoneLinux: "America/Sao_Paulo"
+          fetch-depth: 1
 
-      - name: Setting up the environment
+      - name: Install Build Dependencies
         run: |
-          sudo apt-get update -y
-          sudo apt-get upgrade -y
-          sudo apt-get install build-essential gcc-aarch64-linux-gnu -y
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential curl flex git zip \
+            libssl-dev libelf-dev python3 python-is-python3 lld \
+            binutils-aarch64-linux-gnu gcc-aarch64-linux-gnu \
+            binutils-arm-linux-gnueabi gcc-arm-linux-gnueabi
 
-      - name: Cloning script
-        run: git clone https://github.com/GiovanYCringe/kernel-build build/
+      - name: Get Clang (same one the creator's build.sh uses)
+        run: |
+          git clone --depth=1 -b 11 https://gitlab.com/ThankYouMario/android_prebuilts_clang-standalone "$HOME/clang"
+          echo "$HOME/clang/bin" >> "$GITHUB_PATH"
 
-      - name: Build
-        run: ./build/build.sh
+      - name: Replace old KernelSU with KernelSU v0.9.5
+        run: |
+          rm -rf drivers/kernelsu KernelSU
+          curl -LSs https://raw.githubusercontent.com/tiann/KernelSU/main/kernel/setup.sh | bash -s v0.9.5
+      - name: Patch battery wakeups
+        run: |
+          F=drivers/battery_v2/sec_battery.c
+          sed -i '/goto skip_monitor;/,/^skip_monitor:/s/^\tpower_supply_changed(battery->psy_bat);$/\t{ static int c = -1, s = -1, h = -1; if (c != battery->capacity || s != battery->status || h != battery->health) { c = battery->capacity; s = battery->status; h = battery->health; power_supply_changed(battery->psy_bat); } }/' "$F"
+          grep -q 'static int c = -1' "$F"
 
-      - name: Upload to Telegram
-        uses: appleboy/telegram-action@master
+      - name: Log uevents
+        run: |
+          sed -i '/^int kobject_uevent_env/,+40s/pr_debug("kobject: /pr_info("uevent: /' lib/kobject_uevent.c
+          grep -q 'pr_info("uevent: ' lib/kobject_uevent.c
+
+      - name: Fix KAIR suspend uevents
+        run: |
+          sed -i '/kobject_uevent(&node->obj, KOBJ_ADD);/d' lib/kair.c
+          ! grep -q 'kobject_uevent(&node->obj' lib/kair.c
+          
+      - name: Compile Kernel
+        run: |
+          FLAGS="O=out ARCH=arm64 CC=clang CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- GCC_TOOLCHAIN_DIR=/usr/aarch64-linux-gnu/bin/"
+          make $FLAGS a50-lemonade_defconfig
+          make -j$(nproc) $FLAGS
+
+      - name: Package Flashable ZIP
+        run: |
+          git clone --depth=1 -b master https://github.com/GiovanYCringe/AnyKernel3 ak3
+          cp out/arch/arm64/boot/Image ak3/
+          cd ak3
+          zip -r9 ../Argon-A505F-KSU095.zip * -x .git README.md '*placeholder'
+
+      - name: Upload Kernel
+        uses: actions/upload-artifact@v4
         with:
-          to: ${{ secrets.TELEGRAM_CHAT_ID }}
-          token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          document: Lemonade-a505f-*.zip
-          message: "New Lemonade Kernel Update! Download Now!!"
+          name: Argon-A505F-KSU095
+          path: Argon-A505F-KSU095.zip
